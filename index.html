@@ -41,12 +41,39 @@
   #bar button{cursor:pointer;white-space:nowrap;color:#fff}
   #share{background:#e63946;font-weight:700}
   #replay{background:#fff3}
+  /* 숨은 선물의 편지: 봉투 등장 → 뚜껑 열림 → 카드가 올라옴 → 봉투가 사라지며 카드가 펼쳐짐 */
+  #letter{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#050a1ecc;animation:in .3s both}
+  #letter[hidden]{display:none}
+  .env{position:relative;width:min(300px,78vw);aspect-ratio:1.6;perspective:800px;animation:envpop .55s cubic-bezier(.3,1.5,.5,1) both}
+  .env>div{position:absolute}
+  .back{inset:0;background:#b00f1c;border-radius:6px;box-shadow:0 12px 40px #000a;animation:gone .5s 1.95s forwards}
+  .front{inset:0;z-index:3;background:#d62839;border-radius:6px;clip-path:polygon(0 0,50% 56%,100% 0,100% 100%,0 100%);animation:gone .5s 1.95s forwards}
+  .flap{inset:0;z-index:4;background:#96101a;clip-path:polygon(0 0,100% 0,50% 60%);transform-origin:top;animation:flap .5s .6s forwards,gone .5s 1.95s forwards}
+  .card{left:6%;width:88%;bottom:6%;height:80%;z-index:2;box-sizing:border-box;overflow:hidden;background:#fffaf0;border:3px double #c9a227;border-radius:8px;
+    color:#5a4632;text-align:center;padding:26px 18px;animation:slide .7s 1.1s forwards,unfold .75s 1.95s cubic-bezier(.3,1.3,.5,1) forwards}
+  .card>*{opacity:0;animation:in .6s 2.5s forwards}
+  .card h2{margin:0 0 .5em;font-weight:400;font-size:38px;color:#b8860b}
+  .card p{margin:.5em 0;font-size:16px;line-height:1.75;word-break:keep-all}
+  .card small{display:block;margin-top:1.6em;font-size:13px;opacity:.6}
+  @keyframes envpop{from{transform:scale(0) rotate(-12deg)}}
+  @keyframes flap{0%{z-index:4}50%{z-index:4}51%{z-index:1}100%{transform:rotateX(180deg);z-index:1}}
+  @keyframes slide{to{transform:translateY(-78%)}}
+  @keyframes unfold{from{transform:translateY(-78%)}to{transform:none;bottom:-48%;height:196%;box-shadow:0 16px 50px #000b}}
+  @keyframes gone{to{opacity:0}}
   @media (prefers-reduced-motion:reduce){#msg.on{animation:none;opacity:1}#hint{animation:none}}
 </style>
 <body>
 <div id="msg"><h1 id="who"></h1>
   <p id="sub">님이 성탄 인사를 전합니다 🎄</p>
   <p id="wish">성탄의 기쁨과 평안이 가정에 가득하시길 바랍니다.<br>새해에도 늘 건강하시고 평안하시길 기원합니다.</p></div>
+<div id="letter" role="dialog" aria-label="감사 편지" hidden>
+  <div class="env"><div class="back"></div>
+    <div class="card"><h2>감사합니다</h2>
+      <p>올 한 해 베풀어 주신 마음,<br>진심으로 감사드립니다.</p>
+      <p>새해에도 좋은 일만 가득하시길 바랍니다.</p>
+      <p id="sign"></p><small>화면을 누르면 닫힙니다</small></div>
+    <div class="front"></div><div class="flap"></div></div>
+</div>
 <button id="hint">👆 모닥불을 눌러 불을 밝혀 주세요 🔥</button>
 <div id="bar">
   <input id="name" maxlength="20" placeholder="보내는 분 이름" aria-label="보내는 분 이름">
@@ -64,7 +91,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const $ = id => document.getElementById(id);
 const showName = () => {                                       // textContent라 XSS 없음
   const n = $('name').value.trim();
-  $('who').textContent = n; $('who').hidden = $('sub').hidden = !n;
+  $('who').textContent = n; $('who').hidden = $('sub').hidden = !n; $('sign').textContent = n ? n + ' 드림' : '';
   $('who').style.fontSize = `min(84px, ${Math.min(13, 80 / Math.max(n.length, 1))}vw)`;   // 긴 이름은 한 줄에 들어가게 줄임
 };
 $('name').value = (new URLSearchParams(location.search).get('n') || '').slice(0, 20);
@@ -199,6 +226,13 @@ for (let i = 0; i < 28; i++) {
   for (const sx of [-1, 1]) add(new T.SphereGeometry(.06, 16, 12), rib, sx * .06, h + .04, 0, gift, false); // 리본 매듭
 }
 
+const secret = gifts.children[5];                              // 이 상자 하나에 편지가 숨어 있음(가끔 혼자 들썩임)
+let giftAt = -99;
+const letter = $('letter');
+const openLetter = () => { giftAt = t; letter.hidden = false; };  // hidden을 풀면 CSS 애니메이션이 처음부터 재생됨
+letter.onclick = () => letter.hidden = true;
+addEventListener('keydown', e => { if (e.key === 'Escape') letter.hidden = true; });
+
 // ---- 모닥불
 const fire = new T.Group(); fire.position.set(4.3, 0, 2.4); scene.add(fire);
 for (let i = 0; i < 8; i++) add(new T.DodecahedronGeometry(.17), mat(0x6b6460), Math.cos(i * .785) * .62, .1, Math.sin(i * .785) * .62, fire);
@@ -299,20 +333,22 @@ const makeBurst = (n, color, size) => {
   };
 };
 const fireBurst = makeBurst(90, 0xff9a3c, .45), starBurst = makeBurst(160, 0xffe08a, .5);
+const giftBurst = makeBurst(70, 0xffe08a, .4);
 const fireworks = [0xff5d73, 0x7bdff2, 0xffe08a, 0xc59bff].map(c => makeBurst(110, c, .6));   // 밤하늘 폭죽
 
 // ---- 상태: L<0 이면 아직 어두운 밤, 불을 붙이면 L이 0부터 흐르며 연출이 진행됨
 const clock = new T.Clock(), hint = $('hint'), HINT = hint.textContent;
 let t = 0, L = -1;
-const ignite = () => { if (L >= 0) return; L = 0; controls.autoRotate = !calm; hint.textContent = '드래그해서 돌려보세요'; hint.classList.add('done'); };
+const ignite = () => { if (L >= 0) return; L = 0; controls.autoRotate = !calm; hint.textContent = '돌려 보세요 · 선물 하나엔 편지가 숨어 있어요 🎁'; hint.classList.add('done'); };
 hint.onclick = ignite;
-$('replay').onclick = () => { t = 0; L = -1; controls.autoRotate = false; hint.textContent = HINT; hint.classList.remove('done'); };
+$('replay').onclick = () => { giftAt = -99; t = 0; L = -1; controls.autoRotate = false; hint.textContent = HINT; hint.classList.remove('done'); };
 const ray = new T.Raycaster(), down = new T.Vector2();
 renderer.domElement.addEventListener('pointerdown', e => down.set(e.clientX, e.clientY));
 renderer.domElement.addEventListener('click', e => {       // click은 마우스·터치 모두에서 탭으로 들어옴
   if (down.distanceTo(new T.Vector2(e.clientX, e.clientY)) > 14) return;                   // 끌었으면 회전이지 탭이 아님
   ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
-  if (ray.intersectObject(fireHit).length) ignite();
+  if (L < 0) { if (ray.intersectObject(fireHit).length) ignite(); }
+  else if (L > 7 && ray.intersectObject(secret, true).length) openLetter();
 });
 
 const pop = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;     // easeOutBack
@@ -358,6 +394,9 @@ renderer.setAnimationLoop(() => {
   });
   gifts.scale.setScalar(Math.max(pop(clamp01((L - 5.6) / 1.2)), .001));
   $('msg').classList.toggle('on', L > 6);
+  const shiver = Math.max(0, Math.sin(t * 1.4)) ** 10;            // 숨은 선물: 몇 초에 한 번 들썩들썩
+  secret.rotation.z = Math.sin(t * 22) * .14 * shiver; secret.position.y = shiver * .12;
+  giftBurst(secret.position.x * gifts.scale.x, .5, secret.position.z * gifts.scale.x, t - giftAt, 2.6, 1.4);
   // 강아지: 기다리다가 → 달리다가 → 재롱(짝수 번째: 둘 다 공중제비 / 홀수 번째: 둘이 흔들흔들 춤)
   const run = Math.max(L, 0), n = Math.floor(run / CYCLE), c = run % CYCLE, e = clamp01((c - RUN) / (CYCLE - RUN));
   const rtime = n * RUN + Math.min(c, RUN), th = .95 + .55 * rtime;
