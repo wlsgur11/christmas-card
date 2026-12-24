@@ -212,7 +212,8 @@ const sarang = makeDog('assets/sarang.png', 1.4, 1), coco = makeDog('assets/coco
 const camRight = new T.Vector3(), VIEW = .95;                  // VIEW: 처음 카메라가 서는 방위각
 const sitAt = o => [fire.position.x + Math.cos(VIEW) * o + Math.sin(VIEW) * .3, fire.position.z - Math.sin(VIEW) * o + Math.cos(VIEW) * .3]; // 모닥불 좌우(화면 기준)
 sarang.sit = sitAt(1.3); coco.sit = sitAt(-1.5);
-// mode: sit(불 곁에서 기다리기) / run(달리기) / spin(공중제비 두 바퀴) / hop(제자리 깡충) / dance(좌우로 흔들흔들), e는 이벤트 진행도 0~1, lit은 불빛 정도
+sarang.turns = 2; coco.turns = -2;                             // 공중제비: 사랑이 두 바퀴, 코코는 반대로 두 바퀴
+// mode: sit(불 곁에서 기다리기) / run(달리기) / spin(공중제비 두 바퀴) / dance(좌우로 흔들흔들), e는 이벤트 진행도 0~1, lit은 불빛 정도
 const runDog = (dog, th, ph, wag, mode, e, lit, go) => {         // go: 대기 자리(0)에서 달리기 경로(1)로 넘어가는 정도
   const r = 6.3 + Math.sin(th * 3) * .3, running = mode === 'run', x = lerp(dog.sit[0], Math.sin(th) * r, go), z = lerp(dog.sit[1], Math.cos(th) * r, go);
   camRight.setFromMatrixColumn(camera.matrixWorld, 0);
@@ -221,8 +222,7 @@ const runDog = (dog, th, ph, wag, mode, e, lit, go) => {         // go: 대기 �
   if (running) { y = Math.abs(Math.sin(ph)) * .28; rot = -dir * (.06 + Math.sin(ph * 2) * .1); sq = 1 + Math.sin(ph * 2) * .06; }
   if (mode === 'sit') rot = Math.sin(wag * 3) * .04;
   y += Math.sin(go * Math.PI) * .9;                               // 불이 붙는 순간 깜짝 놀라 폴짝
-  if (mode === 'spin') { y = Math.sin(e * Math.PI) * 1.4; rot = -dir * e * PI2 * 2; }
-  if (mode === 'hop') { y = Math.abs(Math.sin(e * PI2 * 2)) * .5; sq = 1 + Math.sin(e * PI2 * 4) * .08; }
+  if (mode === 'spin') { y = Math.sin(e * Math.PI) * 1.4; rot = -dir * e * PI2 * dog.turns; }
   if (mode === 'dance') { const k = Math.min(1, Math.sin(e * Math.PI) * 3); rot = Math.sin(wag * 9) * .22 * k; y = Math.abs(Math.sin(wag * 9)) * .18 * k; }
   const h = dog.height * sq, w = dog.height * dog.aspect / sq, flip = mode === 'sit' ? 1 : dir * dog.faces;
   dog.sp.position.set(x, h / 2 + y, z); dog.sp.scale.set(w, h, 1); dog.sp.material.rotation = rot;
@@ -336,13 +336,13 @@ renderer.setAnimationLoop(() => {
   });
   gifts.scale.setScalar(Math.max(pop(clamp01((L - 5.6) / 1.2)), .001));
   $('msg').classList.toggle('on', L > 6);
-  // 강아지: 기다리다가 → 달리다가 → 재롱(짝수 번째: 사랑이 공중제비 + 코코 깡충 / 홀수 번째: 둘이 흔들흔들 춤)
+  // 강아지: 기다리다가 → 달리다가 → 재롱(짝수 번째: 둘 다 공중제비 / 홀수 번째: 둘이 흔들흔들 춤)
   const run = Math.max(L, 0), n = Math.floor(run / CYCLE), c = run % CYCLE, e = clamp01((c - RUN) / (CYCLE - RUN));
   const rtime = n * RUN + Math.min(c, RUN), th = .95 + .55 * rtime;
   const mode = L < 0 ? 'sit' : c <= RUN ? 'run' : n % 2 ? 'dance' : 'spin';
   const go = clamp01(L / 1.2) ** 2;
   runDog(sarang, th, rtime * 11, t, mode, e, on, go);
-  runDog(coco, th - .5, rtime * 14, t, mode === 'spin' ? 'hop' : mode, e, on, go);
+  runDog(coco, th - .5, rtime * 14, t, mode, clamp01(e * 1.3 - .3), on, go);    // 코코는 사랑이보다 한 박자 늦게 따라 함
 
   controls.update();
   for (let i = 1; i < P.length; i += 3) { P[i] -= dt * (calm ? .15 : .4 + (i % 7) * .06); if (P[i] < 0) P[i] = TOP; }
