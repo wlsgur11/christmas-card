@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="ko">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1430">
 <title>성탄 인사가 도착했습니다 🎄</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
@@ -9,11 +10,11 @@
 <meta property="og:title" content="성탄 인사가 도착했습니다 🎄">
 <meta property="og:description" content="성탄 인사가 도착했습니다. 평안한 연말 보내시길 바랍니다.">
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#0b1430;color:#fff;
+  html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;background:#0b1430;color:#fff;
     font-family:Jua,system-ui,"Malgun Gothic",sans-serif}
   canvas{position:fixed;inset:0;width:100%!important;height:100%!important;display:block;cursor:grab}
   canvas:active{cursor:grabbing}
-  #msg{position:fixed;top:5vh;left:0;right:0;text-align:center;pointer-events:none;
+  #msg{position:fixed;top:max(5vh,env(safe-area-inset-top));left:0;right:0;text-align:center;pointer-events:none;
     text-shadow:0 2px 16px #000a;opacity:0}
   #msg.on{animation:in 1.6s both}
   #msg h1{margin:0;font-weight:400;font-size:min(84px,13vw);line-height:1.15;color:#ffd76a;padding:0 12px;overflow-wrap:anywhere;
@@ -83,13 +84,14 @@ scene.background = new T.CanvasTexture(sky); scene.background.colorSpace = T.SRG
 scene.fog = new T.Fog(HORIZON, 25, 95);
 const camera = new T.PerspectiveCamera(40, 1, .1, 400);
 const renderer = new T.WebGLRenderer({antialias: true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const phone = matchMedia('(pointer: coarse)').matches;          // 터치 기기는 화질·그림자를 낮춰 부드럽게
+renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.toneMapping = T.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
 scene.add(new T.HemisphereLight(0x9fb4ff, 0x26324f, .9));
 const moon = new T.DirectionalLight(0xa9bdff, 1.1); moon.position.set(-6, 9, 4); scene.add(moon);
-moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); moon.shadow.normalBias = .03;
+moon.castShadow = true; moon.shadow.mapSize.setScalar(phone ? 1024 : 2048); moon.shadow.normalBias = .03;
 Object.assign(moon.shadow.camera, {left: -9, right: 9, top: 9, bottom: -9}); moon.shadow.camera.updateProjectionMatrix();
 
 const mat = (color, o = {}) => new T.MeshStandardMaterial({color, roughness: .9, ...o});
